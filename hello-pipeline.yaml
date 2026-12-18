@@ -29,7 +29,7 @@ deploymentSpec:
         - -c
         - "\nif ! [ -x \"$(command -v pip)\" ]; then\n    python3 -m ensurepip ||\
           \ python3 -m ensurepip --user || apt-get install python3-pip\nfi\n\nPIP_DISABLE_PIP_VERSION_CHECK=1\
-          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.12.1'\
+          \ python3 -m pip install --quiet --no-warn-script-location 'kfp==2.18.3'\
           \ '--no-deps' 'typing-extensions>=3.7.4,<5; python_version<\"3.9\"' && \"\
           $0\" \"$@\"\n"
         - sh
@@ -45,7 +45,7 @@ deploymentSpec:
         - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
           \ *\n\ndef comp(message: str) -> str:\n    print(message)\n    return message\n\
           \n"
-        image: registry.access.redhat.com/ubi9/python-312
+        image: registry.access.redhat.com/ubi10/python-314-minimal@sha256:2cbf5dc78289094e982ed9acd10cf1739bc09681816843246d2e04a43a9328e8
 pipelineInfo:
   name: my-pipeline
 root:
@@ -77,4 +77,4 @@ root:
       Output:
         parameterType: STRING
 schemaVersion: 2.1.0
-sdkVersion: kfp-2.12.1
+sdkVersion: kfp-2.18.3

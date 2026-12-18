@@ -1,0 +1,83 @@
+name: Test pipeline
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: MegaLinter
+        uses: oxsecurity/megalinter@f2fe8c1cba37091848df3e524066c8c23ef353ed # v10.2.0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Run ty type checker
+        run: uv run ty check .
+
+  validate-compiled-pipeline:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Validate compiled pipelines
+        uses: hbelmiro/validate-kfp-compiled-files@9f970b8d93f667a617f9afffb48ced6698f78ddc # v2026.4.0
+        with:
+          pipelines-map-file: ./.github/pipelines-map.json
+
+  kfp-e2e-test:
+    runs-on: ubuntu-26.04
+    needs: validate-compiled-pipeline
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Create kind cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: kfp
+          version: v0.32.0
+          node_image: kindest/node:v1.31.0
+
+      - name: Deploy Kubeflow Pipelines
+        run: |
+          kubectl apply -k "https://github.com/kubeflow/pipelines/manifests/kustomize/cluster-scoped-resources?ref=2.18.3"
+          kubectl wait --for=condition=Established crd/applications.app.k8s.io --timeout=120s
+          kubectl apply -k "https://github.com/kubeflow/pipelines/manifests/kustomize/env/platform-agnostic?ref=2.18.3"
+
+      - name: Wait for KFP to be ready
+        run: kubectl wait -n kubeflow --for=condition=Available deploy --all --timeout=600s
+
+      - name: Port-forward KFP API server
+        run: |
+          kubectl port-forward -n kubeflow deploy/ml-pipeline 8888:8888 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8888 >/dev/null && break
+            sleep 2
+          done
+
+      - name: Run pipeline
+        run: |
+          uv sync
+          uv run python test/run_pipeline.py
