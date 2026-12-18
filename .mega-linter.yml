@@ -8,4 +8,3 @@ ENABLE_LINTERS:
 APPLY_FIXES: none
 PRINT_ALPACA: false
 FILTER_REGEX_EXCLUDE: (^|/)hello-pipeline\.yaml$
-
