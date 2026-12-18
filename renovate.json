@@ -1,0 +1,59 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "America/Sao_Paulo",
+  "schedule": ["before 6am"],
+  "lockFileMaintenance": {
+    "enabled": true
+  },
+  "regexManagers": [
+    {
+      "fileMatch": ["^\\.github/workflows/kfp-test\\.yml$"],
+      "matchStrings": [
+        "kubeflow\\/pipelines\\/manifests\\/kustomize\\/[\\w\\/-]+\\?ref=(?<currentValue>[\\d.]+)"
+      ],
+      "datasourceTemplate": "github-tags",
+      "depNameTemplate": "kubeflow/pipelines",
+      "versioningTemplate": "semver"
+    },
+    {
+      "fileMatch": ["^hello-pipeline\\.py$"],
+      "matchStrings": [
+        "registry\\.access\\.redhat\\.com\\/ubi10\\/python-314-minimal@sha256:(?<currentDigest>[0-9a-f]{64})"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "registry.access.redhat.com/ubi10/python-314-minimal"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "One PR for all GitHub Actions updates",
+      "matchManagers": ["github-actions"],
+      "groupName": "github-actions"
+    },
+    {
+      "description": "One PR for all Python dependency updates",
+      "matchManagers": ["pep621"],
+      "groupName": "python-deps"
+    },
+    {
+      "description": "One PR for the Kubeflow Pipelines version",
+      "matchManagers": ["regex"],
+      "matchDepNames": ["kubeflow/pipelines"],
+      "groupName": "kfp-version"
+    },
+    {
+      "description": "One PR for the base image digest",
+      "matchManagers": ["regex"],
+      "matchDepNames": ["registry.access.redhat.com/ubi10/python-314-minimal"],
+      "groupName": "base-image-digest"
+    },
+    {
+      "description": "Automerge all updates when CI passes",
+      "matchUpdateTypes": ["major", "minor", "patch", "pin", "digest", "lockFileMaintenance"],
+      "automerge": true,
+      "platformAutomerge": true,
+      "automergeStrategy": "squash"
+    }
+  ]
+}
